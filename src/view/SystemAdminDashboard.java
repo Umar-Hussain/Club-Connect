@@ -6,7 +6,7 @@ import model.Student;
 import model.ClubAdmin;
 import model.Event;
 import model.SystemAdmin;
-
+import dao.ClubAdminDAO;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -38,6 +38,8 @@ public class SystemAdminDashboard extends JPanel {
         tabs.addTab("Club Admins", createAdminsPanel());
         tabs.addTab("Events", createEventsPanel());
         tabs.addTab("Broadcast", createBroadcastPanel());
+        tabs.addTab("Pending Admin Requests", createPendingRequestsPanel());
+
 
         add(tabs, BorderLayout.CENTER);
     }
@@ -164,7 +166,7 @@ public class SystemAdminDashboard extends JPanel {
         refreshAdmins();
 
         JButton createBtn = new JButton("Create Admin");
-        createBtn.addActionListener(e -> openCreateAdminDialog());
+        //createBtn.addActionListener(e -> openCreateAdminDialog());
 
         panel.add(new JScrollPane(adminsTable), BorderLayout.CENTER);
         panel.add(createBtn, BorderLayout.SOUTH);
@@ -190,38 +192,8 @@ public class SystemAdminDashboard extends JPanel {
         }
     }
 
-    private void openCreateAdminDialog() {
 
-        JTextField uname = new JTextField();
-        JTextField pass = new JTextField();
-        JTextField name = new JTextField();
-        JTextField email = new JTextField();
 
-        JPanel form = new JPanel(new GridLayout(4, 2, 5, 5));
-
-        form.add(new JLabel("Username:")); form.add(uname);
-        form.add(new JLabel("Password:")); form.add(pass);
-        form.add(new JLabel("Full Name:")); form.add(name);
-        form.add(new JLabel("Email:"));    form.add(email);
-
-        int opt = JOptionPane.showConfirmDialog(this, form, "Create Club Admin", JOptionPane.OK_CANCEL_OPTION);
-
-        if (opt == JOptionPane.OK_OPTION) {
-            boolean created = controller.createClubAdmin(
-                    uname.getText().trim(),
-                    pass.getText().trim(),
-                    name.getText().trim(),
-                    email.getText().trim()
-            );
-
-            if (created) {
-                JOptionPane.showMessageDialog(this, "Club admin created.");
-                refreshAdmins();
-            } else {
-                JOptionPane.showMessageDialog(this, "Error creating admin.");
-            }
-        }
-    }
 
     // ============================================================
     //  EVENTS TAB
@@ -282,6 +254,8 @@ public class SystemAdminDashboard extends JPanel {
         }
     }
 
+
+
     // ============================================================
     //  BROADCAST TAB
     // ============================================================
@@ -303,4 +277,100 @@ public class SystemAdminDashboard extends JPanel {
 
         return panel;
     }
+
+    private JPanel createPendingRequestsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {
+                "Request ID", "Username", "Full Name", "Email",
+                "Club Name", "Description", "Requested At"
+        };
+
+        JTable table = new JTable(new DefaultTableModel(cols, 0));
+        refreshPendingRequests(table);
+
+        JButton approveBtn = new JButton("Approve");
+        JButton rejectBtn = new JButton("Reject");
+
+        approveBtn.addActionListener(e -> handleApproveRequest(table));
+        rejectBtn.addActionListener(e -> handleRejectRequest(table));
+
+        JPanel buttons = new JPanel();
+        buttons.add(approveBtn);
+        buttons.add(rejectBtn);
+
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        panel.add(buttons, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshPendingRequests(JTable table) {
+        DefaultTableModel model = (DefaultTableModel) table.getModel();
+        model.setRowCount(0);
+
+        ArrayList<ClubAdminDAO.AdminRequest> list = controller.getPendingAdminRequests();
+
+        for (ClubAdminDAO.AdminRequest req : list) {
+            model.addRow(new Object[]{
+                    req.requestId,
+                    req.username,
+                    req.fullName,
+                    req.email,
+                    req.clubName,
+                    req.clubDesc,
+                    req.requestedAt
+            });
+        }
+    }
+
+    private void handleApproveRequest(JTable table) {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a request first.");
+            return;
+        }
+
+        int requestId = (int) table.getValueAt(row, 0);
+
+        ClubAdminDAO.AdminRequest req = controller.getPendingAdminRequests()
+                .stream()
+                .filter(r -> r.requestId == requestId)
+                .findFirst()
+                .orElse(null);
+
+        if (req == null) return;
+
+        boolean ok = controller.approveAdminRequest(req);
+
+        JOptionPane.showMessageDialog(this, ok ? "Approved!" : "Failed!");
+
+        refreshPendingRequests(table);
+        refreshAdmins(); // Update approved list
+    }
+
+    private void handleRejectRequest(JTable table) {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a request first.");
+            return;
+        }
+
+        int requestId = (int) table.getValueAt(row, 0);
+
+        boolean ok = controller.rejectAdminRequest(requestId);
+
+        JOptionPane.showMessageDialog(this, ok ? "Rejected!" : "Failed!");
+
+        refreshPendingRequests(table);
+    }
+
+
+
+
+
+
+
+
 }

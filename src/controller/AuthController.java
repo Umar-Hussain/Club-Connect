@@ -3,10 +3,9 @@ package controller;
 import dao.UserDAO;
 import dao.StudentDAO;
 import dao.ClubAdminDAO;
+
 import model.User;
 import model.Student;
-import model.ClubAdmin;
-import model.SystemAdmin;
 
 public class AuthController {
 
@@ -28,11 +27,9 @@ public class AuthController {
                                    String name, String email,
                                    String studentId, String department) {
 
-        // 1) Create User
         int userId = userDAO.createUserFull(username, password, "student");
         if (userId == -1) return false;
 
-        // 2) Create Student Profile
         Student s = new Student(
                 userId,
                 name,
@@ -45,27 +42,24 @@ public class AuthController {
     }
 
     // ---------------------------
-    // REGISTER CLUB ADMIN
+    // REGISTER CLUB ADMIN (REQUEST)
     // ---------------------------
     public boolean registerClubAdmin(String username, String password,
                                      String name, String email,
                                      String clubName, String clubDesc) {
 
-        // 1) Create User
-        int adminId = userDAO.createUserFull(username, password, "club_admin");
-        if (adminId == -1) return false;
-
-        // 2) Save club admin profile request
-        return clubAdminDAO.createAdminRequest(adminId, name, email, clubName, clubDesc);
+        // Do NOT create a user yet—only request
+        return clubAdminDAO.createAdminRequest(
+                username, password, name, email, clubName, clubDesc
+        );
     }
 
     // ---------------------------
-    // LOAD DASHBOARD DATA
+    // LOAD DASHBOARD
     // ---------------------------
     public Object loadUserDashboardData(User user) {
 
         switch (user.getRole()) {
-
             case "student":
                 return studentDAO.getStudentById(user.getUserId());
 
