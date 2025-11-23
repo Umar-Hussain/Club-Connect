@@ -1,21 +1,42 @@
 package model;
 
-public abstract class User {
+public class User {
+
+    protected int userId;
+    protected String username;
+    protected String password;
+    protected String role;
+
+    // Optional extra fields (used by Student & ClubAdmin)
     protected String name;
     protected String email;
-    protected String password;
 
-    public User(String name, String email, String password) {
+    // Base constructor for normal users
+    public User(int userId, String username, String password, String role) {
+        this.userId = userId;
+        this.username = username;
+        this.password = password;
+        this.role = role;
+    }
+
+    // Full constructor for Student & ClubAdmin
+    public User(int userId, String username, String password,
+                String name, String email, String role) {
+
+        this.userId = userId;
+        this.username = username;
+        this.password = password;
+        this.role = role;
         this.name = name;
         this.email = email;
-        this.password = password;
     }
+
+    // Getters
+    public int getUserId() { return userId; }
+    public String getUsername() { return username; }
+    public String getPassword() { return password; }
+    public String getRole() { return role; }
 
     public String getName() { return name; }
     public String getEmail() { return email; }
-    public String getPassword() { return password; }
-
-    public void setName(String name) { this.name = name; }
-    public void setEmail(String email) { this.email = email; }
-    public void setPassword(String password) { this.password = password; }
 }

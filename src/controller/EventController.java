@@ -1,57 +1,122 @@
 package controller;
 
-import model.*;
-import util.DataManager;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.stream.Collectors;
+import dao.EventDAO;
+import dao.NotificationDAO;
+import dao.RegistrationDAO;
+import model.Event;
+
+import java.util.ArrayList;
 
 public class EventController {
-    private DataManager dataManager;
 
-    public EventController() {
-        this.dataManager = DataManager.getInstance();
+    private EventDAO eventDAO = new EventDAO();
+    private RegistrationDAO regDAO = new RegistrationDAO();
+    private NotificationDAO notificationDAO = new NotificationDAO();
+
+    // ==============================
+    // GET ALL EVENTS
+    // ==============================
+    public ArrayList<Event> getAllEvents() {
+        return eventDAO.getAllEvents();
     }
 
-    public List<Event> getAllEvents() {
-        return dataManager.getEvents();
+    // ==============================
+    // GET EVENTS BY CLUB
+    // ==============================
+    public ArrayList<Event> getEventsByClub(int clubId) {
+        return eventDAO.getEventsByClub(clubId);
     }
 
-    public List<Event> searchEvents(String query) {
-        return dataManager.getEvents().stream()
-                .filter(e -> e.getTitle().toLowerCase().contains(query.toLowerCase()) ||
-                        e.getHostClub().getName().toLowerCase().contains(query.toLowerCase()))
-                .collect(Collectors.toList());
+    // ==============================
+    // SEARCH EVENTS (name or venue)
+    // ==============================
+    public ArrayList<Event> searchEvents(String keyword) {
+        keyword = keyword.toLowerCase();
+        ArrayList<Event> all = eventDAO.getAllEvents();
+        ArrayList<Event> filtered = new ArrayList<>();
+
+        for (Event e : all) {
+            if (e.getEventName().toLowerCase().contains(keyword) ||
+                    e.getVenue().toLowerCase().contains(keyword)) {
+
+                filtered.add(e);
+            }
+        }
+
+        return filtered;
     }
 
-    public String registerForEvent(Student student, Event event) {
-        if (event.getRegistered().contains(student)) {
+    // ==============================
+    // REGISTER FOR EVENT
+    // ==============================
+    public String registerForEvent(int studentId, int eventId) {
+
+        Event event = eventDAO.getEventById(eventId);
+        if (event == null) return "EVENT_NOT_FOUND";
+
+        // Already registered?
+        if (regDAO.isRegistered(eventId, studentId)) {
             return "ALREADY_REGISTERED";
         }
 
-        if (event.getRegistered().size() < event.getCapacity()) {
-            event.getRegistered().add(student);
-            return "REGISTERED";
-        } else {
-            if (!event.getWaitlist().contains(student)) {
-                event.getWaitlist().add(student);
-                return "WAITLISTED";
-            } else {
-                return "ALREADY_WAITLISTED";
+        // Registered count
+        int count = regDAO.getRegistrationCount(eventId);
+
+        if (count < event.getCapacity()) {
+            // register normally
+            boolean ok = regDAO.registerStudent(eventId, studentId);
+
+            if (ok) {
+                notificationDAO.sendNotification(
+                        studentId,
+                        "You have been registered for event: " + event.getEventName()
+                );
+                return "REGISTERED";
             }
+
+            return "ERROR";
         }
+
+        // Capacity full → add to waitlist
+        boolean wl = regDAO.addToWaitlist(eventId, studentId);
+
+        if (wl) {
+            notificationDAO.sendNotification(
+                    studentId,
+                    "The event '" + event.getEventName() + "' is full. You are added to the waitlist."
+            );
+            return "WAITLISTED";
+        }
+
+        return "ALREADY_WAITLISTED";
     }
 
-    public boolean createEvent(String title, Club club, LocalDateTime dateTime,
-                               String venue, int capacity, String description) {
-        Event event = new Event(title, club, dateTime, venue, capacity, description);
-        dataManager.addEvent(event);
-        return true;
+    // ==============================
+    // CREATE EVENT
+    // ==============================
+    public boolean createEvent(Event event) {
+
+        // Optional: conflict detection
+        if (eventDAO.hasConflict(event)) {
+            return false; // UI can show "conflict"
+        }
+
+        return eventDAO.createEvent(event);
     }
 
-    public List<Event> getEventsByClub(Club club) {
-        return dataManager.getEvents().stream()
-                .filter(e -> e.getHostClub().equals(club))
-                .collect(Collectors.toList());
+    // ==============================
+    // DELETE EVENT (System Admin)
+    // ==============================
+    public boolean deleteEvent(int eventId) {
+        regDAO.deleteAllRegistrationsForEvent(eventId);
+        regDAO.deleteAllWaitlistForEvent(eventId);
+        return eventDAO.deleteEvent(eventId);
+    }
+
+    // ==============================
+    // PROMOTE FROM WAITLIST (when someone cancels)
+    // ==============================
+    public void promoteWaitlistedStudent(int eventId) {
+        regDAO.promoteNextWaitlistedStudent(eventId);
     }
 }

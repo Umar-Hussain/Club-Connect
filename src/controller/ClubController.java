@@ -1,67 +1,122 @@
 package controller;
 
-import model.*;
-import util.DataManager;
-import java.util.List;
-import java.util.stream.Collectors;
+import dao.*;
+import model.Club;
+import model.Student;
+
+import java.util.ArrayList;
 
 public class ClubController {
-    private DataManager dataManager;
 
-    public ClubController() {
-        this.dataManager = DataManager.getInstance();
+    private ClubDAO clubDAO = new ClubDAO();
+    private ClubJoinRequestDAO requestDAO = new ClubJoinRequestDAO();
+    private NotificationDAO notificationDAO = new NotificationDAO();
+    private StudentDAO studentDAO = new StudentDAO();
+
+    // ==============================
+    // LIST ALL CLUBS
+    // ==============================
+    public ArrayList<Club> getAllClubs() {
+        return clubDAO.getAllClubs();
     }
 
-    public List<Club> getAllClubs() {
-        return dataManager.getClubs();
+    // ==============================
+    // GET CLUB DETAILS
+    // ==============================
+    public Club getClubById(int clubId) {
+        return clubDAO.getClubById(clubId);
     }
 
-    public List<Club> searchClubs(String query) {
-        return dataManager.getClubs().stream()
-                .filter(c -> c.getName().toLowerCase().contains(query.toLowerCase()))
-                .collect(Collectors.toList());
+    // ==============================
+    // GET MEMBERS OF A CLUB
+    // ==============================
+    public ArrayList<Student> getClubMembers(int clubId) {
+        return clubDAO.getClubMembers(clubId);
     }
 
-    public boolean requestMembership(Student student, Club club) {
-        if (club.getMembers().contains(student)) {
-            return false; // Already a member
-        }
-        if (club.getPendingMembers().contains(student)) {
-            return false; // Request already pending
-        }
-        club.getPendingMembers().add(student);
-        return true;
-    }
+    // ==============================
+    // SEND JOIN REQUEST
+    // ==============================
+    public boolean sendJoinRequest(int clubId, int studentId) {
 
-    public void approveMember(Club club, Student student) {
-        club.getPendingMembers().remove(student);
-        club.getMembers().add(student);
-        student.getJoinedClubs().add(club);
-    }
-
-    public void rejectMember(Club club, Student student) {
-        club.getPendingMembers().remove(student);
-    }
-
-    public boolean approveClub(Club club) {
-        if (!dataManager.getPendingClubs().contains(club)) {
+        // already a member?
+        if (clubDAO.isMember(clubId, studentId)) {
             return false;
         }
-        dataManager.approveClub(club);
-        return true;
-    }
 
-    public boolean rejectClub(Club club) {
-        if (!dataManager.getPendingClubs().contains(club)) {
+        // already requested?
+        if (requestDAO.hasPendingRequest(clubId, studentId)) {
             return false;
         }
-        ClubAdmin admin = club.getAdmin();
-        dataManager.removePendingClub(club);
-        dataManager.removeClubAdmin(admin);
-        return true;
+
+        boolean ok = requestDAO.sendRequest(clubId, studentId);
+
+        if (ok) {
+            notificationDAO.sendNotification(
+                    studentId,
+                    "Your join request for club ID " + clubId + " has been submitted."
+            );
+        }
+
+        return ok;
     }
 
-    public List<Club> getPendingClubs() {
-        return dataManager.getPendingClubs();
+    // ==============================
+    // GET PENDING REQUESTS FOR CLUB
+    // ==============================
+    public ArrayList<Student> getPendingRequests(int clubId) {
+        return requestDAO.getPendingRequests(clubId);
+    }
+
+    // ==============================
+    // APPROVE MEMBER REQUEST
+    // ==============================
+    public boolean approveMember(int clubId, int studentId) {
+
+        boolean ok = requestDAO.approveRequest(clubId, studentId);
+
+        if (ok) {
+            notificationDAO.sendNotification(
+                    studentId,
+                    "Your membership request for club ID " + clubId + " was approved!"
+            );
+        }
+
+        return ok;
+    }
+
+    // ==============================
+    // REJECT MEMBER REQUEST
+    // ==============================
+    public boolean rejectMember(int clubId, int studentId) {
+
+        boolean ok = requestDAO.rejectRequest(clubId, studentId);
+
+        if (ok) {
+            notificationDAO.sendNotification(
+                    studentId,
+                    "Your membership request for club ID " + clubId + " was rejected."
+            );
+        }
+
+        return ok;
+    }
+
+    // ==============================
+    // SEARCH CLUBS BY NAME
+    // ==============================
+    public ArrayList<Club> searchClubs(String keyword) {
+        ArrayList<Club> clubs = clubDAO.getAllClubs();
+        ArrayList<Club> filtered = new ArrayList<>();
+
+        keyword = keyword.toLowerCase();
+
+        for (Club c : clubs) {
+            if (c.getClubName().toLowerCase().contains(keyword)) {
+                filtered.add(c);
+            }
+        }
+
+        return filtered;
     }
 }

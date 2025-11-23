@@ -13,7 +13,7 @@ public class ClubConnectApp extends JFrame {
     public ClubConnectApp() {
         setTitle("Club Connect - Event & Club Management System");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1200, 800);
+        setSize(800, 600);
         setLayout(new BorderLayout());
 
         // Status bar
@@ -33,7 +33,9 @@ public class ClubConnectApp extends JFrame {
         setVisible(true);
     }
 
-    public void onLoginSuccess(User user, String role) {
+    public void onLoginSuccess(User user, String role)
+    {
+
         currentUser = user;
         statusLabel.setText("Welcome, " + currentUser.getName() + " (" + role + ")");
 
@@ -41,22 +43,21 @@ public class ClubConnectApp extends JFrame {
         mainTabbedPane.addTab("Login/Register", new LoginPanel(this));
 
         if (user instanceof Student) {
-            StudentDashboard dashboard = new StudentDashboard((Student) user);
-            mainTabbedPane.addTab("Dashboard", dashboard);
-        } else if (user instanceof ClubAdmin) {
-            ClubAdminDashboard dashboard = new ClubAdminDashboard((ClubAdmin) user);
-            mainTabbedPane.addTab("Dashboard", dashboard);
-        } else if (user instanceof SystemAdmin) {
-            SystemAdminDashboard dashboard = new SystemAdminDashboard((SystemAdmin) user);
-            mainTabbedPane.addTab("Dashboard", dashboard);
+            mainTabbedPane.addTab("Dashboard", new StudentDashboard((Student) user));
+        }
+        else if (user instanceof ClubAdmin) {
+            mainTabbedPane.addTab("Dashboard", new ClubAdminDashboard((ClubAdmin) user));
+        }
+        else if (user instanceof SystemAdmin) {
+            mainTabbedPane.addTab("Dashboard", new SystemAdminDashboard((SystemAdmin) user));
         }
 
         mainTabbedPane.setEnabledAt(0, false);
         mainTabbedPane.setSelectedIndex(1);
 
-        // Add logout button
         addLogoutButton();
     }
+
 
     private void addLogoutButton() {
         JPanel topPanel = new JPanel(new BorderLayout());

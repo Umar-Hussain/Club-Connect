@@ -1,32 +1,37 @@
 package model;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class Club {
-    private String name;
-    private String description;
-    private ClubAdmin admin;
-    private List<Student> members;
-    private List<Student> pendingMembers;
 
-    public Club(String name, String description, ClubAdmin admin) {
-        this.name = name;
+    private int clubId;
+    private String clubName;
+    private String description;
+    private int createdBy; // user_id of the admin who created the club
+
+    public Club(int clubId, String clubName, String description, int createdBy) {
+        this.clubId = clubId;
+        this.clubName = clubName;
         this.description = description;
-        this.admin = admin;
-        this.members = new ArrayList<>();
-        this.pendingMembers = new ArrayList<>();
+        this.createdBy = createdBy;
     }
 
-    public String getName() { return name; }
-    public String getDescription() { return description; }
-    public ClubAdmin getAdmin() { return admin; }
-    public List<Student> getMembers() { return members; }
-    public List<Student> getPendingMembers() { return pendingMembers; }
+    public int getClubId() {
+        return clubId;
+    }
 
-    public void setName(String name) { this.name = name; }
-    public void setDescription(String description) { this.description = description; }
+    public String getClubName() {
+        return clubName;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public int getCreatedBy() {
+        return createdBy;
+    }
 
     @Override
-    public String toString() { return name; }
+    public String toString() {
+        return clubName;
+    }
 }

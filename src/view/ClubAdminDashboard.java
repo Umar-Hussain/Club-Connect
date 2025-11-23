@@ -1,231 +1,284 @@
 package view;
 
-import controller.ClubController;
-import controller.EventController;
-import model.*;
+import controller.ClubAdminController;
+import model.Club;
+import model.ClubAdmin;
 import model.Event;
+import model.Student;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
+import java.util.ArrayList;
 
 public class ClubAdminDashboard extends JPanel {
-    private ClubAdmin clubAdmin;
-    private ClubController clubController;
-    private EventController eventController;
-    private JTable memberRequestsTable;
-    private JTextArea eventsArea;
-    private DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    public ClubAdminDashboard(ClubAdmin clubAdmin) {
-        this.clubAdmin = clubAdmin;
-        this.clubController = new ClubController();
-        this.eventController = new EventController();
+    private ClubAdmin admin;
+    private ClubAdminController adminController;
+    private JTable pendingRequestsTable;
+    private JTable eventsTable;
+    private Club managedClub;
+
+    public ClubAdminDashboard(ClubAdmin admin) {
+        this.admin = admin;
+        this.adminController = new ClubAdminController();
+        this.managedClub = adminController.getManagedClub(admin.getUserId());
+
         initializeUI();
     }
 
     private void initializeUI() {
+
         setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JTabbedPane tabbedPane = new JTabbedPane();
-        tabbedPane.addTab("My Club", createClubInfoPanel());
-        tabbedPane.addTab("Member Requests", createMemberRequestsPanel());
-        tabbedPane.addTab("Manage Events", createManageEventsPanel());
+        if (managedClub == null) {
+            add(new JLabel("You are not assigned to any club."), BorderLayout.CENTER);
+            return;
+        }
 
-        add(tabbedPane, BorderLayout.CENTER);
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Club Info", createClubInfoPanel());
+        tabs.addTab("Member Requests", createRequestsPanel());
+        tabs.addTab("Manage Events", createEventsPanel());
+
+        add(tabs, BorderLayout.CENTER);
     }
+
+    // ==========================================
+    // CLUB INFO
+    // ==========================================
 
     private JPanel createClubInfoPanel() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        Club club = clubAdmin.getManagedClub();
-        JTextArea clubInfo = new JTextArea();
-        clubInfo.setEditable(false);
-        clubInfo.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        clubInfo.setText(
-                "Club: " + club.getName() + "\n" +
-                        "Description: " + club.getDescription() + "\n" +
-                        "Members: " + club.getMembers().size() + "\n" +
-                        "Pending Requests: " + club.getPendingMembers().size()
+        JTextArea info = new JTextArea();
+        info.setEditable(false);
+        info.setFont(new Font("SansSerif", Font.PLAIN, 14));
+
+        ArrayList<Student> members =
+                adminController.getClubMembers(managedClub.getClubId());
+
+        ArrayList<Student> pending =
+                adminController.getPendingRequests(managedClub.getClubId());
+
+        info.setText(
+                "Club Name: " + managedClub.getClubName() + "\n" +
+                        "Description: " + managedClub.getDescription() + "\n" +
+                        "Members: " + members.size() + "\n" +
+                        "Pending Requests: " + pending.size()
         );
 
-        panel.add(new JScrollPane(clubInfo), BorderLayout.CENTER);
+        panel.add(new JScrollPane(info), BorderLayout.CENTER);
         return panel;
     }
 
-    private JPanel createMemberRequestsPanel() {
+    // ==========================================
+    // MEMBER REQUESTS TAB
+    // ==========================================
+
+    private JPanel createRequestsPanel() {
+
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        Club club = clubAdmin.getManagedClub();
-        String[] columns = {"Name", "Student ID", "Email", "Department"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0);
+        String[] cols = {"Student ID", "Name", "Email", "Department", "Semester"};
+        pendingRequestsTable = new JTable(new DefaultTableModel(cols, 0));
 
-        for (Student s : club.getPendingMembers()) {
-            model.addRow(new Object[]{
-                    s.getName(), s.getStudentId(), s.getEmail(), s.getDepartment()
-            });
-        }
-
-        memberRequestsTable = new JTable(model);
+        refreshPendingRequests();
 
         JButton approveBtn = new JButton("Approve");
         JButton rejectBtn = new JButton("Reject");
 
-        approveBtn.setBackground(new Color(16, 185, 129));
-        approveBtn.setForeground(Color.WHITE);
-        rejectBtn.setBackground(new Color(239, 68, 68));
-        rejectBtn.setForeground(Color.WHITE);
+        approveBtn.addActionListener(e -> approveSelectedRequest());
+        rejectBtn.addActionListener(e -> rejectSelectedRequest());
 
         JPanel btnPanel = new JPanel();
         btnPanel.add(approveBtn);
         btnPanel.add(rejectBtn);
 
-        panel.add(new JScrollPane(memberRequestsTable), BorderLayout.CENTER);
+        panel.add(new JScrollPane(pendingRequestsTable), BorderLayout.CENTER);
         panel.add(btnPanel, BorderLayout.SOUTH);
 
-        approveBtn.addActionListener(e -> approveMemberRequest());
-        rejectBtn.addActionListener(e -> rejectMemberRequest());
-
         return panel;
     }
 
-    private JPanel createManageEventsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+    private void refreshPendingRequests() {
 
-        Club club = clubAdmin.getManagedClub();
-        eventsArea = new JTextArea();
-        eventsArea.setEditable(false);
+        ArrayList<Student> pending =
+                adminController.getPendingRequests(managedClub.getClubId());
 
-        refreshEventsList();
+        DefaultTableModel model = (DefaultTableModel) pendingRequestsTable.getModel();
+        model.setRowCount(0);
 
-        JButton createEventBtn = new JButton("Create New Event");
-        createEventBtn.addActionListener(e -> createNewEvent());
-
-        panel.add(new JScrollPane(eventsArea), BorderLayout.CENTER);
-        panel.add(createEventBtn, BorderLayout.SOUTH);
-
-        return panel;
-    }
-
-    private void refreshEventsList() {
-        Club club = clubAdmin.getManagedClub();
-        StringBuilder sb = new StringBuilder("Events hosted by " + club.getName() + ":\n\n");
-
-        List<Event> clubEvents = eventController.getEventsByClub(club);
-        for (Event e : clubEvents) {
-            sb.append("- ").append(e.getTitle()).append(" (")
-                    .append(e.getDateTime().format(dtf)).append(")\n");
-            sb.append("  Registered: ").append(e.getRegistered().size())
-                    .append("/").append(e.getCapacity()).append("\n\n");
-        }
-
-        eventsArea.setText(sb.toString());
-    }
-
-    private void approveMemberRequest() {
-        int row = memberRequestsTable.getSelectedRow();
-        if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Select a request",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        Club club = clubAdmin.getManagedClub();
-        Student student = club.getPendingMembers().get(row);
-
-        clubController.approveMember(club, student);
-
-        JOptionPane.showMessageDialog(this, "Member approved",
-                "Success", JOptionPane.INFORMATION_MESSAGE);
-        refreshMemberRequestsTable();
-    }
-
-    private void rejectMemberRequest() {
-        int row = memberRequestsTable.getSelectedRow();
-        if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Select a request",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        Club club = clubAdmin.getManagedClub();
-        Student student = club.getPendingMembers().get(row);
-
-        clubController.rejectMember(club, student);
-
-        JOptionPane.showMessageDialog(this, "Request rejected",
-                "Success", JOptionPane.INFORMATION_MESSAGE);
-        refreshMemberRequestsTable();
-    }
-
-    private void refreshMemberRequestsTable() {
-        Club club = clubAdmin.getManagedClub();
-        DefaultTableModel model = new DefaultTableModel(
-                new String[]{"Name", "Student ID", "Email", "Department"}, 0);
-
-        for (Student s : club.getPendingMembers()) {
+        for (Student s : pending) {
             model.addRow(new Object[]{
-                    s.getName(), s.getStudentId(), s.getEmail(), s.getDepartment()
+                    s.getUserId(),
+                    s.getName(),
+                    s.getEmail(),
+                    s.getDepartment(),
+                    s.getSemester()
             });
         }
-
-        memberRequestsTable.setModel(model);
     }
 
-    private void createNewEvent() {
-        JTextField titleField = new JTextField(20);
-        JTextField venueField = new JTextField(20);
-        JTextField capacityField = new JTextField(20);
-        JTextField descField = new JTextField(20);
-        JTextField daysField = new JTextField(5);
-        daysField.setText("1");
+    private void approveSelectedRequest() {
+
+        int row = pendingRequestsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a request first.");
+            return;
+        }
+
+        int studentId = (int) pendingRequestsTable.getValueAt(row, 0);
+
+        boolean ok = adminController.approveRequest(managedClub.getClubId(), studentId);
+
+        JOptionPane.showMessageDialog(this, ok ? "Approved!" : "Error approving request.");
+
+        refreshPendingRequests();
+    }
+
+    private void rejectSelectedRequest() {
+
+        int row = pendingRequestsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a request first.");
+            return;
+        }
+
+        int studentId = (int) pendingRequestsTable.getValueAt(row, 0);
+
+        boolean ok = adminController.rejectRequest(managedClub.getClubId(), studentId);
+
+        JOptionPane.showMessageDialog(this, ok ? "Rejected!" : "Error rejecting request.");
+
+        refreshPendingRequests();
+    }
+
+    // ==========================================
+    // MANAGE EVENTS TAB
+    // ==========================================
+
+    private JPanel createEventsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"ID", "Name", "Start", "End", "Venue", "Capacity", "Registered"};
+        eventsTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshEventsTable();
+
+        JButton createBtn = new JButton("Create Event");
+        JButton deleteBtn = new JButton("Delete Event");
+
+        createBtn.addActionListener(e -> openCreateEventDialog());
+        deleteBtn.addActionListener(e -> deleteSelectedEvent());
+
+        JPanel btnPanel = new JPanel();
+        btnPanel.add(createBtn);
+        btnPanel.add(deleteBtn);
+
+        panel.add(new JScrollPane(eventsTable), BorderLayout.CENTER);
+        panel.add(btnPanel, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshEventsTable() {
+
+        DefaultTableModel model = (DefaultTableModel) eventsTable.getModel();
+        model.setRowCount(0);
+
+        ArrayList<Event> events = adminController.getEventsByClub(managedClub.getClubId());
+
+        for (Event e : events) {
+            int regCount = adminController.getRegistrationCount(e.getEventId());
+            model.addRow(new Object[]{
+                    e.getEventId(),
+                    e.getEventName(),
+                    e.getStartTime(),
+                    e.getEndTime(),
+                    e.getVenue(),
+                    e.getCapacity(),
+                    regCount
+            });
+        }
+    }
+
+    private void deleteSelectedEvent() {
+
+        int row = eventsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event.");
+            return;
+        }
+
+        int eventId = (int) eventsTable.getValueAt(row, 0);
+
+        boolean success = adminController.deleteEvent(eventId);
+
+        JOptionPane.showMessageDialog(this, success ? "Event deleted" : "Delete failed");
+
+        refreshEventsTable();
+    }
+
+    private void openCreateEventDialog() {
+
+        JTextField nameField = new JTextField();
+        JTextField descField = new JTextField();
+        JTextField venueField = new JTextField();
+        JTextField capacityField = new JTextField();
+        JTextField hoursField = new JTextField("2");
 
         JPanel panel = new JPanel(new GridLayout(6, 2, 5, 5));
-        panel.add(new JLabel("Event Title:"));
-        panel.add(titleField);
-        panel.add(new JLabel("Venue:"));
-        panel.add(venueField);
-        panel.add(new JLabel("Capacity:"));
-        panel.add(capacityField);
-        panel.add(new JLabel("Description:"));
-        panel.add(descField);
-        panel.add(new JLabel("Days from now:"));
-        panel.add(daysField);
 
-        int result = JOptionPane.showConfirmDialog(this, panel,
-                "Create New Event", JOptionPane.OK_CANCEL_OPTION);
+        panel.add(new JLabel("Event Name:"));      panel.add(nameField);
+        panel.add(new JLabel("Description:"));     panel.add(descField);
+        panel.add(new JLabel("Venue:"));           panel.add(venueField);
+        panel.add(new JLabel("Capacity:"));        panel.add(capacityField);
+        panel.add(new JLabel("Duration (hours):")); panel.add(hoursField);
 
-        if (result == JOptionPane.OK_OPTION) {
-            try {
-                String title = titleField.getText().trim();
-                String venue = venueField.getText().trim();
-                int capacity = Integer.parseInt(capacityField.getText().trim());
-                String desc = descField.getText().trim();
-                int days = Integer.parseInt(daysField.getText().trim());
+        int result = JOptionPane.showConfirmDialog(this, panel, "Create Event",
+                JOptionPane.OK_CANCEL_OPTION);
 
-                if (title.isEmpty() || venue.isEmpty() || desc.isEmpty()) {
-                    JOptionPane.showMessageDialog(this, "Fill all fields",
-                            "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
+        if (result != JOptionPane.OK_OPTION) return;
 
-                Club club = clubAdmin.getManagedClub();
-                eventController.createEvent(title, club,
-                        LocalDateTime.now().plusDays(days), venue, capacity, desc);
+        try {
+            String name = nameField.getText().trim();
+            String desc = descField.getText().trim();
+            String venue = venueField.getText().trim();
+            int cap = Integer.parseInt(capacityField.getText());
+            int hours = Integer.parseInt(hoursField.getText());
 
-                JOptionPane.showMessageDialog(this, "Event created successfully!",
-                        "Success", JOptionPane.INFORMATION_MESSAGE);
+            Timestamp start = Timestamp.valueOf(LocalDateTime.now().plusHours(1));
+            Timestamp end = Timestamp.valueOf(start.toLocalDateTime().plusHours(hours));
 
-                refreshEventsList();
+            // REQUIRED
+            java.sql.Date eventDate = new java.sql.Date(start.getTime());
 
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
-                        "Capacity and Days must be numbers",
-                        "Error", JOptionPane.ERROR_MESSAGE);
-            }
+            Event event = new Event(
+                    0,
+                    name,
+                    desc,
+                    eventDate,
+                    start,
+                    end,
+                    venue,
+                    cap,
+                    managedClub.getClubId(),
+                    admin.getUserId()
+            );
+
+            boolean created = adminController.createEvent(event);
+
+            JOptionPane.showMessageDialog(this,
+                    created ? "Event Created!" : "Event Conflict!");
+
+            refreshEventsTable();
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Invalid input.");
         }
     }
 }

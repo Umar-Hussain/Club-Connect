@@ -1,24 +1,33 @@
 package model;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class Student extends User {
-    private String studentId;
-    private String department;
-    private List<Club> joinedClubs;
 
-    public Student(String name, String id, String email, String dept, String pass) {
-        super(name, email, pass);
-        this.studentId = id;
-        this.department = dept;
-        this.joinedClubs = new ArrayList<>();
+    private String department;
+    private int semester;
+
+    public Student(int userId, String username, String password,
+                   String name, String email,
+                   String department, int semester) {
+
+        super(userId, username, password, name, email, "student");
+        this.department = department;
+        this.semester = semester;
     }
 
-    public String getStudentId() { return studentId; }
-    public String getDepartment() { return department; }
-    public List<Club> getJoinedClubs() { return joinedClubs; }
+    public Student(int studentId, String name, String email, String department, int semester) {
+        super(studentId, "", "", "student"); // username & password unknown
+        this.name = name;
+        this.email = email;
+        this.department = department;
+        this.semester = semester;
+    }
 
-    public void setStudentId(String studentId) { this.studentId = studentId; }
-    public void setDepartment(String department) { this.department = department; }
+
+    public String getDepartment() { return department; }
+    public int getSemester() { return semester; }
+
+    @Override
+    public String toString() {
+        return name + " (" + userId + ")";
+    }
 }

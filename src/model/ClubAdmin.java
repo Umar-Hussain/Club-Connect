@@ -1,12 +1,14 @@
 package model;
 
 public class ClubAdmin extends User {
-    private Club managedClub;
+    private int managedClubId;
 
-    public ClubAdmin(String name, String email, String password) {
-        super(name, email, password);
+    public ClubAdmin(int userId, String username, String password,
+                     String name, String email, int managedClubId) {
+
+        super(userId, username, password, name, email, "club_admin");
+        this.managedClubId = managedClubId;
     }
 
-    public Club getManagedClub() { return managedClub; }
-    public void setManagedClub(Club club) { this.managedClub = club; }
+    public int getManagedClubId() { return managedClubId; }
 }

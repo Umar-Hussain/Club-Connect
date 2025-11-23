@@ -1,145 +1,306 @@
 package view;
 
-import controller.ClubController;
-import model.*;
+import controller.SystemAdminController;
+import model.Club;
+import model.Student;
+import model.ClubAdmin;
+import model.Event;
+import model.SystemAdmin;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.util.List;
+import java.util.ArrayList;
 
 public class SystemAdminDashboard extends JPanel {
-    private SystemAdmin systemAdmin;
-    private ClubController clubController;
-    private JTable clubRequestsTable;
 
-    public SystemAdminDashboard(SystemAdmin systemAdmin) {
-        this.systemAdmin = systemAdmin;
-        this.clubController = new ClubController();
+    private final SystemAdmin admin;
+    private final SystemAdminController controller;
+
+    private JTable clubsTable;
+    private JTable studentsTable;
+    private JTable adminsTable;
+    private JTable eventsTable;
+
+    public SystemAdminDashboard(SystemAdmin admin) {
+        this.admin = admin;
+        this.controller = new SystemAdminController();
         initializeUI();
     }
 
     private void initializeUI() {
+
         setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JTabbedPane tabbedPane = new JTabbedPane();
-        tabbedPane.addTab("Club Requests", createClubRequestsPanel());
-        tabbedPane.addTab("All Clubs", createAllClubsPanel());
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Clubs", createClubsPanel());
+        tabs.addTab("Students", createStudentsPanel());
+        tabs.addTab("Club Admins", createAdminsPanel());
+        tabs.addTab("Events", createEventsPanel());
+        tabs.addTab("Broadcast", createBroadcastPanel());
 
-        add(tabbedPane, BorderLayout.CENTER);
+        add(tabs, BorderLayout.CENTER);
     }
 
-    private JPanel createClubRequestsPanel() {
+    // ============================================================
+    //  CLUBS TAB
+    // ============================================================
+    private JPanel createClubsPanel() {
+
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        String[] columns = {"Club Name", "Admin Name", "Admin Email", "Description"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0);
+        String[] cols = {"Club ID", "Name", "Description", "Created By"};
+        clubsTable = new JTable(new DefaultTableModel(cols, 0));
 
-        List<Club> pendingClubs = clubController.getPendingClubs();
-        for (Club c : pendingClubs) {
-            model.addRow(new Object[]{
-                    c.getName(),
-                    c.getAdmin().getName(),
-                    c.getAdmin().getEmail(),
-                    c.getDescription()
-            });
-        }
+        refreshClubs();
 
-        clubRequestsTable = new JTable(model);
+        JButton deleteBtn = new JButton("Delete Club");
+        deleteBtn.addActionListener(e -> deleteSelectedClub());
 
-        JButton approveBtn = new JButton("Approve Club");
-        JButton rejectBtn = new JButton("Reject Club");
-
-        approveBtn.setBackground(new Color(16, 185, 129));
-        approveBtn.setForeground(Color.WHITE);
-        rejectBtn.setBackground(new Color(239, 68, 68));
-        rejectBtn.setForeground(Color.WHITE);
-
-        JPanel btnPanel = new JPanel();
-        btnPanel.add(approveBtn);
-        btnPanel.add(rejectBtn);
-
-        panel.add(new JScrollPane(clubRequestsTable), BorderLayout.CENTER);
-        panel.add(btnPanel, BorderLayout.SOUTH);
-
-        approveBtn.addActionListener(e -> approveClubRequest());
-        rejectBtn.addActionListener(e -> rejectClubRequest());
+        panel.add(new JScrollPane(clubsTable), BorderLayout.CENTER);
+        panel.add(deleteBtn, BorderLayout.SOUTH);
 
         return panel;
     }
 
-    private JPanel createAllClubsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+    private void refreshClubs() {
+        DefaultTableModel model = (DefaultTableModel) clubsTable.getModel();
+        model.setRowCount(0);
 
-        String[] columns = {"Club Name", "Admin", "Members", "Status"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0);
-
-        List<Club> clubs = clubController.getAllClubs();
+        ArrayList<Club> clubs = controller.getAllClubs();
         for (Club c : clubs) {
             model.addRow(new Object[]{
-                    c.getName(),
-                    c.getAdmin().getName(),
-                    c.getMembers().size(),
-                    "Active"
+                    c.getClubId(),
+                    c.getClubName(),
+                    c.getDescription(),
+                    c.getCreatedBy()
             });
         }
+    }
 
-        JTable clubsTable = new JTable(model);
-        panel.add(new JScrollPane(clubsTable), BorderLayout.CENTER);
+    private void deleteSelectedClub() {
+        int row = clubsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a club first.");
+            return;
+        }
+
+        int clubId = (int) clubsTable.getValueAt(row, 0);
+
+        if (controller.deleteClub(clubId)) {
+            JOptionPane.showMessageDialog(this, "Club deleted.");
+            refreshClubs();
+            refreshEvents();
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete club.");
+        }
+    }
+
+    // ============================================================
+    //  STUDENTS TAB
+    // ============================================================
+    private JPanel createStudentsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"ID", "Name", "Email", "Department", "Semester"};
+        studentsTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshStudents();
+
+        JButton deleteBtn = new JButton("Delete Student");
+        deleteBtn.addActionListener(e -> deleteSelectedStudent());
+
+        panel.add(new JScrollPane(studentsTable), BorderLayout.CENTER);
+        panel.add(deleteBtn, BorderLayout.SOUTH);
 
         return panel;
     }
 
-    private void approveClubRequest() {
-        int row = clubRequestsTable.getSelectedRow();
-        if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Select a club request",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
+    private void refreshStudents() {
 
-        Club club = clubController.getPendingClubs().get(row);
+        DefaultTableModel model = (DefaultTableModel) studentsTable.getModel();
+        model.setRowCount(0);
 
-        if (clubController.approveClub(club)) {
-            JOptionPane.showMessageDialog(this,
-                    "Club '" + club.getName() + "' approved!",
-                    "Success", JOptionPane.INFORMATION_MESSAGE);
-            refreshClubRequestsTable();
-        }
-    }
-
-    private void rejectClubRequest() {
-        int row = clubRequestsTable.getSelectedRow();
-        if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Select a club request",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        Club club = clubController.getPendingClubs().get(row);
-
-        if (clubController.rejectClub(club)) {
-            JOptionPane.showMessageDialog(this, "Club request rejected",
-                    "Success", JOptionPane.INFORMATION_MESSAGE);
-            refreshClubRequestsTable();
-        }
-    }
-
-    private void refreshClubRequestsTable() {
-        DefaultTableModel model = new DefaultTableModel(
-                new String[]{"Club Name", "Admin Name", "Admin Email", "Description"}, 0);
-
-        List<Club> pendingClubs = clubController.getPendingClubs();
-        for (Club c : pendingClubs) {
+        ArrayList<Student> students = controller.getAllStudents();
+        for (Student s : students) {
             model.addRow(new Object[]{
-                    c.getName(),
-                    c.getAdmin().getName(),
-                    c.getAdmin().getEmail(),
-                    c.getDescription()
+                    s.getUserId(),
+                    s.getName(),
+                    s.getEmail(),
+                    s.getDepartment(),
+                    s.getSemester()
             });
         }
+    }
 
-        clubRequestsTable.setModel(model);
+    private void deleteSelectedStudent() {
+        int row = studentsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select a student first.");
+            return;
+        }
+
+        int studentId = (int) studentsTable.getValueAt(row, 0);
+
+        if (controller.deleteUser(studentId)) {
+            JOptionPane.showMessageDialog(this, "Student deleted.");
+            refreshStudents();
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete student.");
+        }
+    }
+
+    // ============================================================
+    //  CLUB ADMINS TAB
+    // ============================================================
+    private JPanel createAdminsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"Admin ID", "Username", "Name", "Email", "Managed Club ID"};
+        adminsTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshAdmins();
+
+        JButton createBtn = new JButton("Create Admin");
+        createBtn.addActionListener(e -> openCreateAdminDialog());
+
+        panel.add(new JScrollPane(adminsTable), BorderLayout.CENTER);
+        panel.add(createBtn, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshAdmins() {
+
+        DefaultTableModel model = (DefaultTableModel) adminsTable.getModel();
+        model.setRowCount(0);
+
+        ArrayList<ClubAdmin> admins = controller.getAllAdmins();
+
+        for (ClubAdmin a : admins) {
+            model.addRow(new Object[]{
+                    a.getUserId(),
+                    a.getUsername(),
+                    a.getName(),
+                    a.getEmail(),
+                    a.getManagedClubId()
+            });
+        }
+    }
+
+    private void openCreateAdminDialog() {
+
+        JTextField uname = new JTextField();
+        JTextField pass = new JTextField();
+        JTextField name = new JTextField();
+        JTextField email = new JTextField();
+
+        JPanel form = new JPanel(new GridLayout(4, 2, 5, 5));
+
+        form.add(new JLabel("Username:")); form.add(uname);
+        form.add(new JLabel("Password:")); form.add(pass);
+        form.add(new JLabel("Full Name:")); form.add(name);
+        form.add(new JLabel("Email:"));    form.add(email);
+
+        int opt = JOptionPane.showConfirmDialog(this, form, "Create Club Admin", JOptionPane.OK_CANCEL_OPTION);
+
+        if (opt == JOptionPane.OK_OPTION) {
+            boolean created = controller.createClubAdmin(
+                    uname.getText().trim(),
+                    pass.getText().trim(),
+                    name.getText().trim(),
+                    email.getText().trim()
+            );
+
+            if (created) {
+                JOptionPane.showMessageDialog(this, "Club admin created.");
+                refreshAdmins();
+            } else {
+                JOptionPane.showMessageDialog(this, "Error creating admin.");
+            }
+        }
+    }
+
+    // ============================================================
+    //  EVENTS TAB
+    // ============================================================
+    private JPanel createEventsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"Event ID", "Name", "Club ID", "Date", "Start", "End", "Venue", "Capacity"};
+        eventsTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshEvents();
+
+        JButton deleteBtn = new JButton("Delete Event");
+        deleteBtn.addActionListener(e -> deleteSelectedEvent());
+
+        panel.add(new JScrollPane(eventsTable), BorderLayout.CENTER);
+        panel.add(deleteBtn, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshEvents() {
+
+        DefaultTableModel model = (DefaultTableModel) eventsTable.getModel();
+        model.setRowCount(0);
+
+        ArrayList<Event> events = controller.getAllEvents();
+
+        for (Event e : events) {
+            model.addRow(new Object[]{
+                    e.getEventId(),
+                    e.getEventName(),
+                    e.getClubId(),
+                    e.getEventDate(),
+                    e.getStartTime(),
+                    e.getEndTime(),
+                    e.getVenue(),
+                    e.getCapacity()
+            });
+        }
+    }
+
+    private void deleteSelectedEvent() {
+        int row = eventsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event first.");
+            return;
+        }
+
+        int eventId = (int) eventsTable.getValueAt(row, 0);
+
+        if (controller.deleteEvent(eventId)) {
+            JOptionPane.showMessageDialog(this, "Event deleted.");
+            refreshEvents();
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete event.");
+        }
+    }
+
+    // ============================================================
+    //  BROADCAST TAB
+    // ============================================================
+    private JPanel createBroadcastPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        JTextArea msgBox = new JTextArea();
+        msgBox.setBorder(BorderFactory.createTitledBorder("Send Message to All Users"));
+
+        JButton sendBtn = new JButton("Send");
+        sendBtn.addActionListener(e -> {
+            controller.broadcastToAll(msgBox.getText().trim());
+            JOptionPane.showMessageDialog(this, "Broadcast sent.");
+        });
+
+        panel.add(new JScrollPane(msgBox), BorderLayout.CENTER);
+        panel.add(sendBtn, BorderLayout.SOUTH);
+
+        return panel;
     }
 }

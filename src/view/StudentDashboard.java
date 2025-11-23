@@ -1,81 +1,106 @@
-
 package view;
+
 import controller.ClubController;
 import controller.EventController;
-import model.*;
+import controller.StudentController;
+
+import model.Club;
+import model.Event;
+import model.Student;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import java.awt.BorderLayout;
-import java.awt.Font; // Only if you’re using Font directly
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-
+import java.awt.*;
+import java.util.ArrayList;
 
 public class StudentDashboard extends JPanel {
+
     private Student student;
+
+    private StudentController studentController;
     private ClubController clubController;
     private EventController eventController;
+
     private JList<Club> clubListView;
     private JTextArea clubDetailsArea;
     private JTable eventTable;
+
     private JTextField clubSearchField;
     private JTextField eventSearchField;
-    private DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     public StudentDashboard(Student student) {
         this.student = student;
+
+        this.studentController = new StudentController();
         this.clubController = new ClubController();
         this.eventController = new EventController();
+
         initializeUI();
     }
+
 
     private void initializeUI() {
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JTabbedPane tabbedPane = new JTabbedPane();
-        tabbedPane.addTab("Browse Clubs", createClubsPanel());
-        tabbedPane.addTab("Events", createEventsPanel());
-        tabbedPane.addTab("My Profile", createProfilePanel());
+        JTabbedPane tabs = new JTabbedPane();
 
-        add(tabbedPane, BorderLayout.CENTER);
+        tabs.addTab("Browse Clubs", createClubsTab());
+        tabs.addTab("Events", createEventsTab());
+        tabs.addTab("My Profile", createProfileTab());
+
+        add(tabs, BorderLayout.CENTER);
     }
 
-    private JPanel createClubsPanel() {
+    // ================================
+    //  CLUBS TAB
+    // ================================
+    private JPanel createClubsTab() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                createClubsListPanel(), createClubDetailsPanel());
-        splitPane.setResizeWeight(0.4);
+        JSplitPane splitPane = new JSplitPane(
+                JSplitPane.HORIZONTAL_SPLIT,
+                createClubListPanel(),
+                createClubDetailsPanel()
+        );
 
+        splitPane.setResizeWeight(0.4);
         panel.add(splitPane, BorderLayout.CENTER);
+
         return panel;
     }
 
-    private JPanel createClubsListPanel() {
+    private JPanel createClubListPanel() {
         JPanel panel = new JPanel(new BorderLayout(5, 5));
         panel.setBorder(BorderFactory.createTitledBorder("Available Clubs"));
 
-        List<Club> clubs = clubController.getAllClubs();
+        ArrayList<Club> clubs = clubController.getAllClubs();
+
         clubListView = new JList<>(clubs.toArray(new Club[0]));
         clubListView.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
+        clubListView.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                updateClubDetails();
+            }
+        });
+
+        // Search bar
+        JPanel searchPanel = new JPanel();
         clubSearchField = new JTextField(15);
         JButton searchBtn = new JButton("Search");
-        JPanel searchPanel = new JPanel();
+
         searchPanel.add(new JLabel("Search:"));
         searchPanel.add(clubSearchField);
         searchPanel.add(searchBtn);
 
+        searchBtn.addActionListener(e -> {
+            String keyword = clubSearchField.getText().trim().toLowerCase();
+            filterClubs(keyword);
+        });
+
         panel.add(searchPanel, BorderLayout.NORTH);
         panel.add(new JScrollPane(clubListView), BorderLayout.CENTER);
-
-        searchBtn.addActionListener(e -> {
-            String query = clubSearchField.getText().trim();
-            List<Club> results = clubController.searchClubs(query);
-            clubListView.setListData(results.toArray(new Club[0]));
-        });
 
         return panel;
     }
@@ -84,157 +109,178 @@ public class StudentDashboard extends JPanel {
         JPanel panel = new JPanel(new BorderLayout(5, 5));
         panel.setBorder(BorderFactory.createTitledBorder("Club Details"));
 
-        clubDetailsArea = new JTextArea(10, 20);
+        clubDetailsArea = new JTextArea();
         clubDetailsArea.setEditable(false);
-        clubDetailsArea.setLineWrap(true);
-        clubDetailsArea.setWrapStyleWord(true);
-
-        clubListView.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                Club c = clubListView.getSelectedValue();
-                if (c != null) {
-                    clubDetailsArea.setText(
-                            "Club: " + c.getName() + "\n" +
-                                    "Description: " + c.getDescription() + "\n" +
-                                    "Admin: " + c.getAdmin().getName() + "\n" +
-                                    "Members: " + c.getMembers().size()
-                    );
-                }
-            }
-        });
-
-        JButton requestBtn = new JButton("Request Membership");
-        requestBtn.addActionListener(e -> requestMembership());
-
         panel.add(new JScrollPane(clubDetailsArea), BorderLayout.CENTER);
-        panel.add(requestBtn, BorderLayout.SOUTH);
+
+        JButton joinBtn = new JButton("Request Membership");
+        joinBtn.addActionListener(e -> sendJoinRequest());
+
+        panel.add(joinBtn, BorderLayout.SOUTH);
 
         return panel;
     }
 
-    private JPanel createEventsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+    private void updateClubDetails() {
+        Club club = clubListView.getSelectedValue();
+        if (club == null) return;
 
-        String[] columns = {"Title", "Club", "Date", "Venue", "Capacity"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0);
+        String info =
+                "Club Name: " + club.getClubName() + "\n\n" +
+                        "Description:\n" + club.getDescription() + "\n";
 
-        for (Event event : eventController.getAllEvents()) {
-            model.addRow(new Object[]{
-                    event.getTitle(),
-                    event.getHostClub().getName(),
-                    event.getDateTime().format(dtf),
-                    event.getVenue(),
-                    event.getRegistered().size() + "/" + event.getCapacity()
-            });
+        clubDetailsArea.setText(info);
+    }
+
+    private void filterClubs(String keyword) {
+        ArrayList<Club> clubs = clubController.getAllClubs();
+        ArrayList<Club> filtered = new ArrayList<>();
+
+        for (Club c : clubs) {
+            if (c.getClubName().toLowerCase().contains(keyword))
+                filtered.add(c);
         }
 
-        eventTable = new JTable(model);
-        eventTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        clubListView.setListData(filtered.toArray(new Club[0]));
+    }
+
+    private void sendJoinRequest() {
+        Club club = clubListView.getSelectedValue();
+        if (club == null) {
+            JOptionPane.showMessageDialog(this, "Please select a club");
+            return;
+        }
+
+        boolean success = clubController.sendJoinRequest(club.getClubId(), student.getUserId());
+
+        if (success)
+            JOptionPane.showMessageDialog(this, "Request sent!");
+        else
+            JOptionPane.showMessageDialog(this, "Already a member or request pending.");
+    }
+
+
+    // ================================
+    // EVENTS TAB
+    // ================================
+    private JPanel createEventsTab() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        eventTable = new JTable();
+        refreshEventsTable();
 
         eventSearchField = new JTextField(15);
         JButton searchBtn = new JButton("Search");
-        JButton registerBtn = new JButton("Register for Event");
+        JButton registerBtn = new JButton("Register");
 
-        JPanel topPanel = new JPanel();
-        topPanel.add(new JLabel("Search:"));
-        topPanel.add(eventSearchField);
-        topPanel.add(searchBtn);
-        topPanel.add(registerBtn);
-
-        panel.add(topPanel, BorderLayout.NORTH);
-        panel.add(new JScrollPane(eventTable), BorderLayout.CENTER);
+        // top bar
+        JPanel top = new JPanel();
+        top.add(new JLabel("Search:"));
+        top.add(eventSearchField);
+        top.add(searchBtn);
+        top.add(registerBtn);
 
         searchBtn.addActionListener(e -> searchEvents());
         registerBtn.addActionListener(e -> registerForEvent());
 
+        panel.add(top, BorderLayout.NORTH);
+        panel.add(new JScrollPane(eventTable), BorderLayout.CENTER);
+
         return panel;
     }
 
-    private JPanel createProfilePanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+    private void refreshEventsTable() {
+        String[] cols = {"Event Name", "Date", "Start", "End", "Venue", "Capacity"};
+        DefaultTableModel model = new DefaultTableModel(cols, 0);
 
-        JTextArea profileArea = new JTextArea();
-        profileArea.setEditable(false);
-        profileArea.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        profileArea.setText(
-                "Name: " + student.getName() + "\n" +
-                        "ID: " + student.getStudentId() + "\n" +
-                        "Email: " + student.getEmail() + "\n" +
-                        "Department: " + student.getDepartment() + "\n\n" +
-                        "Clubs Joined: " + student.getJoinedClubs().size()
-        );
+        ArrayList<Event> events = eventController.getAllEvents();
 
-        panel.add(new JScrollPane(profileArea), BorderLayout.CENTER);
-        return panel;
-    }
-
-    private void requestMembership() {
-        Club club = clubListView.getSelectedValue();
-        if (club == null) {
-            JOptionPane.showMessageDialog(this, "Select a club",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        if (clubController.requestMembership(student, club)) {
-            JOptionPane.showMessageDialog(this,
-                    "Membership request sent to " + club.getName(),
-                    "Success", JOptionPane.INFORMATION_MESSAGE);
-        } else {
-            JOptionPane.showMessageDialog(this,
-                    "Already a member or request pending",
-                    "Info", JOptionPane.INFORMATION_MESSAGE);
-        }
-    }
-
-    private void registerForEvent() {
-        int row = eventTable.getSelectedRow();
-        if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Select an event",
-                    "Error", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        Event event = eventController.getAllEvents().get(row);
-        String result = eventController.registerForEvent(student, event);
-
-        switch (result) {
-            case "REGISTERED":
-                JOptionPane.showMessageDialog(this,
-                        "Registered successfully for " + event.getTitle(),
-                        "Success", JOptionPane.INFORMATION_MESSAGE);
-                break;
-            case "WAITLISTED":
-                JOptionPane.showMessageDialog(this,
-                        "Event full, added to waitlist",
-                        "Waitlist", JOptionPane.WARNING_MESSAGE);
-                break;
-            case "ALREADY_REGISTERED":
-            case "ALREADY_WAITLISTED":
-                JOptionPane.showMessageDialog(this,
-                        "Already registered or on waitlist",
-                        "Info", JOptionPane.INFORMATION_MESSAGE);
-                break;
-        }
-    }
-
-    private void searchEvents() {
-        String query = eventSearchField.getText().trim();
-        List<Event> results = eventController.searchEvents(query);
-
-        DefaultTableModel model = new DefaultTableModel(
-                new String[]{"Title", "Club", "Date", "Venue", "Capacity"}, 0);
-
-        for (Event event : results) {
+        for (Event e : events) {
             model.addRow(new Object[]{
-                    event.getTitle(),
-                    event.getHostClub().getName(),
-                    event.getDateTime().format(dtf),
-                    event.getVenue(),
-                    event.getRegistered().size() + "/" + event.getCapacity()
+                    e.getEventName(),
+                    e.getEventDate(),
+                    e.getStartTime(),
+                    e.getEndTime(),
+                    e.getVenue(),
+                    e.getCapacity()
             });
         }
 
         eventTable.setModel(model);
+    }
+
+    private void searchEvents() {
+        String keyword = eventSearchField.getText().trim().toLowerCase();
+        String[] cols = {"Event Name", "Date", "Start", "End", "Venue", "Capacity"};
+        DefaultTableModel model = new DefaultTableModel(cols, 0);
+
+        ArrayList<Event> events = eventController.getAllEvents();
+
+        for (Event e : events) {
+            if (e.getEventName().toLowerCase().contains(keyword)) {
+                model.addRow(new Object[]{
+                        e.getEventName(),
+                        e.getEventDate(),
+                        e.getStartTime(),
+                        e.getEndTime(),
+                        e.getVenue(),
+                        e.getCapacity()
+                });
+            }
+        }
+
+        eventTable.setModel(model);
+    }
+
+    private void registerForEvent() {
+        int row = eventTable.getSelectedRow();
+
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event first.");
+            return;
+        }
+
+        Event event = eventController.getAllEvents().get(row);
+
+        String result = studentController.registerForEvent(event, student.getUserId());
+
+        switch (result) {
+            case "registered":
+                JOptionPane.showMessageDialog(this, "Successfully registered!");
+                break;
+
+            case "waitlisted":
+                JOptionPane.showMessageDialog(this, "Event full. You were added to waitlist.");
+                break;
+
+            case "already_registered":
+                JOptionPane.showMessageDialog(this, "You are already registered.");
+                break;
+
+            default:
+                JOptionPane.showMessageDialog(this, "Could not register.");
+        }
+    }
+
+
+    // ================================
+    // PROFILE TAB
+    // ================================
+    private JPanel createProfileTab() {
+        JPanel panel = new JPanel(new BorderLayout());
+
+        JTextArea area = new JTextArea();
+        area.setEditable(false);
+
+        area.setText(
+                "Name: " + student.getName() + "\n" +
+                        "Email: " + student.getEmail() + "\n" +
+                        "Department: " + student.getDepartment() + "\n" +
+                        "Semester: " + student.getSemester() + "\n"
+        );
+
+        panel.add(new JScrollPane(area), BorderLayout.CENTER);
+
+        return panel;
     }
 }

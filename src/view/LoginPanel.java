@@ -8,9 +8,10 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 
 public class LoginPanel extends JPanel {
-    private JTextField loginEmailField;
-    private JPasswordField loginPasswordField;
-    private JComboBox<String> roleSelector;
+
+    private JTextField usernameField;
+    private JPasswordField passwordField;
+
     private AuthController authController;
     private ClubConnectApp parentApp;
 
@@ -21,54 +22,52 @@ public class LoginPanel extends JPanel {
     }
 
     private void initializeUI() {
+
         setLayout(new CardLayout());
 
-        // Login Panel
         JPanel loginPanel = createLoginPanel();
-
-        // Registration Panel
         JPanel registrationPanel = createRegistrationPanel();
 
         add(loginPanel, "Login");
         add(registrationPanel, "Register");
     }
 
+    // --------------------------------------------------------------------
+    // LOGIN PANEL
+    // --------------------------------------------------------------------
     private JPanel createLoginPanel() {
+
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBorder(BorderFactory.createTitledBorder("Login"));
+
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(10, 10, 10, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        loginEmailField = new JTextField(20);
-        loginPasswordField = new JPasswordField(20);
-        roleSelector = new JComboBox<>(new String[]{"Student", "Club Admin", "System Admin"});
+        usernameField = new JTextField(20);
+        passwordField = new JPasswordField(20);
+
         JButton loginButton = new JButton("Login");
-        loginButton.setBackground(new Color(79, 70, 229));
-        loginButton.setForeground(Color.WHITE);
-        JButton switchToSignup = new JButton("Register Instead");
-
-        int y = 0;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Login As:"), gbc);
-        gbc.gridx = 1; panel.add(roleSelector, gbc);
-
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Email/ID:"), gbc);
-        gbc.gridx = 1; panel.add(loginEmailField, gbc);
-
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Password:"), gbc);
-        gbc.gridx = 1; panel.add(loginPasswordField, gbc);
-
-        y++;
-        gbc.gridx = 1; gbc.gridy = y; gbc.anchor = GridBagConstraints.EAST;
-        panel.add(loginButton, gbc);
-
-        y++;
-        gbc.gridx = 1; gbc.gridy = y;
-        panel.add(switchToSignup, gbc);
+        JButton switchToSignup = new JButton("Register");
 
         loginButton.addActionListener(this::performLogin);
+
+        int y = 0;
+
+        gbc.gridx = 0; gbc.gridy = y;
+        panel.add(new JLabel("Username:"), gbc);
+        gbc.gridx = 1; panel.add(usernameField, gbc);
+
+        y++; gbc.gridx = 0; gbc.gridy = y;
+        panel.add(new JLabel("Password:"), gbc);
+        gbc.gridx = 1; panel.add(passwordField, gbc);
+
+        y++; gbc.gridx = 1; gbc.gridy = y;
+        panel.add(loginButton, gbc);
+
+        y++; gbc.gridx = 1; gbc.gridy = y;
+        panel.add(switchToSignup, gbc);
+
         switchToSignup.addActionListener(e -> {
             CardLayout cl = (CardLayout) getLayout();
             cl.show(this, "Register");
@@ -77,214 +76,182 @@ public class LoginPanel extends JPanel {
         return panel;
     }
 
+    // --------------------------------------------------------------------
+    // REGISTRATION PANEL
+    // --------------------------------------------------------------------
     private JPanel createRegistrationPanel() {
+
         JPanel mainPanel = new JPanel(new BorderLayout());
         JPanel formsPanel = new JPanel(new CardLayout());
 
-        // Student Registration
-        JPanel studentRegPanel = createStudentRegistrationForm();
+        formsPanel.add(createStudentRegistrationForm(), "Student");
+        formsPanel.add(createClubAdminRegistrationForm(), "Admin");
 
-        // Club Admin Registration
-        JPanel clubAdminRegPanel = createClubAdminRegistrationForm();
+        JComboBox<String> choose = new JComboBox<>(
+                new String[]{"Register as Student", "Register as Club Admin"}
+        );
 
-        formsPanel.add(studentRegPanel, "Student");
-        formsPanel.add(clubAdminRegPanel, "ClubAdmin");
-
-        JComboBox<String> regTypeSelector = new JComboBox<>(
-                new String[]{"Register as Student", "Register as Club Admin"});
-
-        JButton switchToLogin = new JButton("Back to Login");
-
-        JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        topPanel.add(regTypeSelector);
-
-        JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottomPanel.add(switchToLogin);
-
-        mainPanel.add(topPanel, BorderLayout.NORTH);
-        mainPanel.add(formsPanel, BorderLayout.CENTER);
-        mainPanel.add(bottomPanel, BorderLayout.SOUTH);
-
-        regTypeSelector.addActionListener(e -> {
-            String selected = (String) regTypeSelector.getSelectedItem();
+        choose.addActionListener(e -> {
             CardLayout cl = (CardLayout) formsPanel.getLayout();
-            if (selected.contains("Student")) {
+
+            if (choose.getSelectedIndex() == 0)
                 cl.show(formsPanel, "Student");
-            } else {
-                cl.show(formsPanel, "ClubAdmin");
-            }
+            else
+                cl.show(formsPanel, "Admin");
         });
 
-        switchToLogin.addActionListener(e -> {
+        JButton back = new JButton("Back to Login");
+        back.addActionListener(e -> {
             CardLayout cl = (CardLayout) getLayout();
             cl.show(this, "Login");
         });
 
+        mainPanel.add(choose, BorderLayout.NORTH);
+        mainPanel.add(formsPanel, BorderLayout.CENTER);
+        mainPanel.add(back, BorderLayout.SOUTH);
+
         return mainPanel;
     }
 
+    // --------------------------------------------------------------------
+    // STUDENT REGISTRATION
+    // --------------------------------------------------------------------
     private JPanel createStudentRegistrationForm() {
+
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBorder(BorderFactory.createTitledBorder("Student Registration"));
+
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(8, 8, 8, 8);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField nameField = new JTextField(20);
-        JTextField idField = new JTextField(20);
-        JTextField emailField = new JTextField(20);
-        JPasswordField passwordField = new JPasswordField(20);
-        JTextField deptField = new JTextField(20);
-        JButton registerButton = new JButton("Register");
-        registerButton.setBackground(new Color(16, 185, 129));
-        registerButton.setForeground(Color.WHITE);
+        JTextField username = new JTextField(20);
+        JTextField name = new JTextField(20);
+        JTextField email = new JTextField(20);
+        JTextField studentId = new JTextField(20);
+        JTextField dept = new JTextField(20);
+        JPasswordField password = new JPasswordField(20);
+
+        JButton register = new JButton("Register");
 
         int y = 0;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Full Name:"), gbc);
-        gbc.gridx = 1; panel.add(nameField, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Student ID:"), gbc);
-        gbc.gridx = 1; panel.add(idField, gbc);
+        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Username:"), gbc);
+        gbc.gridx = 1; panel.add(username, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Email:"), gbc);
-        gbc.gridx = 1; panel.add(emailField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Full Name:"), gbc);
+        gbc.gridx = 1; panel.add(name, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Password:"), gbc);
-        gbc.gridx = 1; panel.add(passwordField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Email:"), gbc);
+        gbc.gridx = 1; panel.add(email, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Department:"), gbc);
-        gbc.gridx = 1; panel.add(deptField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Student ID:"), gbc);
+        gbc.gridx = 1; panel.add(studentId, gbc);
 
-        y++;
-        gbc.gridx = 1; gbc.gridy = y; gbc.anchor = GridBagConstraints.EAST;
-        panel.add(registerButton, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Department:"), gbc);
+        gbc.gridx = 1; panel.add(dept, gbc);
 
-        registerButton.addActionListener(e -> {
-            String name = nameField.getText().trim();
-            String id = idField.getText().trim();
-            String email = emailField.getText().trim();
-            String password = new String(passwordField.getPassword());
-            String dept = deptField.getText().trim();
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Password:"), gbc);
+        gbc.gridx = 1; panel.add(password, gbc);
 
-            if (name.isEmpty() || id.isEmpty() || email.isEmpty() ||
-                    password.isEmpty() || dept.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Fill all fields",
-                        "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+        y++; gbc.gridx = 1; gbc.gridy = y; panel.add(register, gbc);
 
-            if (authController.registerStudent(name, id, email, password, dept)) {
-                JOptionPane.showMessageDialog(this,
-                        "Registered successfully! You can now login.",
-                        "Success", JOptionPane.INFORMATION_MESSAGE);
-                nameField.setText("");
-                idField.setText("");
-                emailField.setText("");
-                passwordField.setText("");
-                deptField.setText("");
-            } else {
-                JOptionPane.showMessageDialog(this, "Email already exists",
-                        "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        register.addActionListener(e -> {
+
+            boolean ok = authController.registerStudent(
+                    username.getText().trim(),
+                    new String(password.getPassword()),
+                    name.getText().trim(),
+                    email.getText().trim(),
+                    studentId.getText().trim(),
+                    dept.getText().trim()
+            );
+
+            JOptionPane.showMessageDialog(this,
+                    ok ? "Student Registered!" : "Error: Username or Student ID already exists!");
         });
 
         return panel;
     }
 
+    // --------------------------------------------------------------------
+    // CLUB ADMIN REGISTRATION
+    // --------------------------------------------------------------------
     private JPanel createClubAdminRegistrationForm() {
+
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBorder(BorderFactory.createTitledBorder("Club Admin Registration"));
+
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(8, 8, 8, 8);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField adminNameField = new JTextField(20);
-        JTextField adminEmailField = new JTextField(20);
-        JPasswordField adminPasswordField = new JPasswordField(20);
-        JTextField clubNameField = new JTextField(20);
-        JTextField clubDescField = new JTextField(20);
-        JButton registerButton = new JButton("Submit for Approval");
-        registerButton.setBackground(new Color(16, 185, 129));
-        registerButton.setForeground(Color.WHITE);
+        JTextField username = new JTextField(20);
+        JTextField name = new JTextField(20);
+        JTextField email = new JTextField(20);
+        JTextField clubName = new JTextField(20);
+        JTextField clubDesc = new JTextField(20);
+        JPasswordField password = new JPasswordField(20);
+
+        JButton register = new JButton("Submit for Approval");
 
         int y = 0;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Admin Name:"), gbc);
-        gbc.gridx = 1; panel.add(adminNameField, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Email:"), gbc);
-        gbc.gridx = 1; panel.add(adminEmailField, gbc);
+        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Username:"), gbc);
+        gbc.gridx = 1; panel.add(username, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Password:"), gbc);
-        gbc.gridx = 1; panel.add(adminPasswordField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Full Name:"), gbc);
+        gbc.gridx = 1; panel.add(name, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Club Name:"), gbc);
-        gbc.gridx = 1; panel.add(clubNameField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Email:"), gbc);
+        gbc.gridx = 1; panel.add(email, gbc);
 
-        y++;
-        gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Club Description:"), gbc);
-        gbc.gridx = 1; panel.add(clubDescField, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Club Name:"), gbc);
+        gbc.gridx = 1; panel.add(clubName, gbc);
 
-        y++;
-        gbc.gridx = 1; gbc.gridy = y; gbc.anchor = GridBagConstraints.EAST;
-        panel.add(registerButton, gbc);
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Club Description:"), gbc);
+        gbc.gridx = 1; panel.add(clubDesc, gbc);
 
-        registerButton.addActionListener(e -> {
-            String name = adminNameField.getText().trim();
-            String email = adminEmailField.getText().trim();
-            String password = new String(adminPasswordField.getPassword());
-            String clubName = clubNameField.getText().trim();
-            String clubDesc = clubDescField.getText().trim();
+        y++; gbc.gridx = 0; gbc.gridy = y; panel.add(new JLabel("Password:"), gbc);
+        gbc.gridx = 1; panel.add(password, gbc);
 
-            if (name.isEmpty() || email.isEmpty() || password.isEmpty() ||
-                    clubName.isEmpty() || clubDesc.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Fill all fields",
-                        "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+        y++; gbc.gridx = 1; gbc.gridy = y; panel.add(register, gbc);
 
-            if (authController.registerClubAdmin(name, email, password, clubName, clubDesc)) {
-                JOptionPane.showMessageDialog(this,
-                        "Registration submitted! Your club request is pending admin approval.",
-                        "Success", JOptionPane.INFORMATION_MESSAGE);
-                adminNameField.setText("");
-                adminEmailField.setText("");
-                adminPasswordField.setText("");
-                clubNameField.setText("");
-                clubDescField.setText("");
-            } else {
-                JOptionPane.showMessageDialog(this, "Email already exists",
-                        "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        register.addActionListener(e -> {
+
+            boolean ok = authController.registerClubAdmin(
+                    username.getText().trim(),
+                    new String(password.getPassword()),
+                    name.getText().trim(),
+                    email.getText().trim(),
+                    clubName.getText().trim(),
+                    clubDesc.getText().trim()
+            );
+
+            JOptionPane.showMessageDialog(this,
+                    ok ? "Club request submitted! Await system admin approval."
+                            : "Error: Username already exists!");
         });
 
         return panel;
     }
 
+    // --------------------------------------------------------------------
+    // LOGIN ACTION
+    // --------------------------------------------------------------------
     private void performLogin(ActionEvent e) {
-        String email = loginEmailField.getText().trim();
-        String password = new String(loginPasswordField.getPassword());
-        String role = (String) roleSelector.getSelectedItem();
+        String username = usernameField.getText().trim();
+        String password = new String(passwordField.getPassword());
 
-        if (email.isEmpty() || password.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Fill all fields",
-                    "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        User user = authController.login(email, password, role);
+        User user = authController.login(username, password);
 
         if (user != null) {
-            parentApp.onLoginSuccess(user, role);
+            parentApp.onLoginSuccess(user, user.getRole());
         } else {
-            JOptionPane.showMessageDialog(this, "Invalid credentials",
-                    "Login Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                    "Invalid username or password",
+                    "Login Failed",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 }

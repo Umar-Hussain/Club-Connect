@@ -1,68 +1,82 @@
 package controller;
 
-import model.*;
-import util.DataManager;
-import java.util.Optional;
+import dao.UserDAO;
+import dao.StudentDAO;
+import dao.ClubAdminDAO;
+import model.User;
+import model.Student;
+import model.ClubAdmin;
+import model.SystemAdmin;
 
 public class AuthController {
-    private DataManager dataManager;
 
-    public AuthController() {
-        this.dataManager = DataManager.getInstance();
+    private UserDAO userDAO = new UserDAO();
+    private StudentDAO studentDAO = new StudentDAO();
+    private ClubAdminDAO clubAdminDAO = new ClubAdminDAO();
+
+    // ---------------------------
+    // LOGIN
+    // ---------------------------
+    public User login(String username, String password) {
+        return userDAO.login(username, password);
     }
 
-    public User login(String email, String password, String role) {
-        switch (role) {
-            case "Student":
-                return dataManager.getStudents().stream()
-                        .filter(s -> s.getEmail().equals(email) && s.getPassword().equals(password))
-                        .findFirst()
-                        .orElse(null);
+    // ---------------------------
+    // REGISTER STUDENT
+    // ---------------------------
+    public boolean registerStudent(String username, String password,
+                                   String name, String email,
+                                   String studentId, String department) {
 
-            case "Club Admin":
-                return dataManager.getClubAdmins().stream()
-                        .filter(a -> a.getEmail().equals(email) && a.getPassword().equals(password))
-                        .findFirst()
-                        .orElse(null);
+        // 1) Create User
+        int userId = userDAO.createUserFull(username, password, "student");
+        if (userId == -1) return false;
 
-            case "System Admin":
-                return dataManager.getSystemAdmins().stream()
-                        .filter(a -> a.getEmail().equals(email) && a.getPassword().equals(password))
-                        .findFirst()
-                        .orElse(null);
+        // 2) Create Student Profile
+        Student s = new Student(
+                userId,
+                name,
+                email,
+                department,
+                1 // default semester
+        );
+
+        return studentDAO.createStudent(s);
+    }
+
+    // ---------------------------
+    // REGISTER CLUB ADMIN
+    // ---------------------------
+    public boolean registerClubAdmin(String username, String password,
+                                     String name, String email,
+                                     String clubName, String clubDesc) {
+
+        // 1) Create User
+        int adminId = userDAO.createUserFull(username, password, "club_admin");
+        if (adminId == -1) return false;
+
+        // 2) Save club admin profile request
+        return clubAdminDAO.createAdminRequest(adminId, name, email, clubName, clubDesc);
+    }
+
+    // ---------------------------
+    // LOAD DASHBOARD DATA
+    // ---------------------------
+    public Object loadUserDashboardData(User user) {
+
+        switch (user.getRole()) {
+
+            case "student":
+                return studentDAO.getStudentById(user.getUserId());
+
+            case "club_admin":
+                return clubAdminDAO.getManagedClubId(user.getUserId());
+
+            case "system_admin":
+                return "system_admin";
 
             default:
                 return null;
         }
-    }
-
-    public boolean registerStudent(String name, String id, String email,
-                                   String password, String department) {
-        // Check if email already exists
-        if (dataManager.getStudents().stream()
-                .anyMatch(s -> s.getEmail().equals(email))) {
-            return false;
-        }
-
-        Student student = new Student(name, id, email, department, password);
-        dataManager.addStudent(student);
-        return true;
-    }
-
-    public boolean registerClubAdmin(String name, String email, String password,
-                                     String clubName, String clubDescription) {
-        // Check if email already exists
-        if (dataManager.getClubAdmins().stream()
-                .anyMatch(a -> a.getEmail().equals(email))) {
-            return false;
-        }
-
-        ClubAdmin admin = new ClubAdmin(name, email, password);
-        Club club = new Club(clubName, clubDescription, admin);
-        admin.setManagedClub(club);
-
-        dataManager.addPendingClub(club);
-        dataManager.addClubAdmin(admin);
-        return true;
     }
 }
