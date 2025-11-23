@@ -105,4 +105,17 @@ public class StudentController {
     public boolean sendJoinRequest(int clubId, int studentId) {
         return requestDAO.sendRequest(clubId, studentId);
     }
+
+    public ArrayList<Event> getRegisteredEvents(int studentId) {
+        return eventDAO.getEventsRegisteredByStudent(studentId);
+    }
+
+//    public boolean cancelEvent(int eventId, int studentId) {
+//        boolean removed = registrationDAO.cancelRegistration(eventId, studentId);
+//        if (removed) {
+//            registrationDAO.promoteNextWaitlistedStudent(eventId);
+//        }
+//        return removed;
+//    }
+
 }

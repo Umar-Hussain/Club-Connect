@@ -209,7 +209,7 @@ public class RegistrationDAO {
             conn.setAutoCommit(false);
 
             // 1. Remove from waitlist
-            String remove = "DELETE FROM event_waitlist WHERE event_id=? AND student_id=? LIMIT 1";
+            String remove = "DELETE FROM event_waitlist WHERE event_id=? AND student_id=?";
             PreparedStatement r = conn.prepareStatement(remove);
             r.setInt(1, eventId);
             r.setInt(2, studentId);
@@ -225,8 +225,11 @@ public class RegistrationDAO {
             conn.commit();
             return true;
 
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         return false;
     }
+
 }

@@ -49,6 +49,7 @@ public class StudentDashboard extends JPanel {
         tabs.addTab("Events", createEventsTab());
         tabs.addTab("My Profile", createProfileTab());
         tabs.addTab("Notifications", createNotificationPanel());
+        tabs.addTab("My Registrations", createMyRegistrationsPanel());
 
 
         add(tabs, BorderLayout.CENTER);
@@ -331,6 +332,67 @@ public class StudentDashboard extends JPanel {
             });
         }
     }
+
+    private JTable myEventsTable;
+
+    private JPanel createMyRegistrationsPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"Event ID", "Name", "Start", "End", "Venue"};
+        myEventsTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshMyEventsTable();
+
+        JButton cancelBtn = new JButton("Cancel Registration");
+        cancelBtn.addActionListener(e -> cancelSelectedEvent());
+
+        JPanel btnPanel = new JPanel();
+        btnPanel.add(cancelBtn);
+
+        panel.add(new JScrollPane(myEventsTable), BorderLayout.CENTER);
+        panel.add(btnPanel, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshMyEventsTable() {
+        DefaultTableModel model = (DefaultTableModel) myEventsTable.getModel();
+        model.setRowCount(0);
+
+        ArrayList<Event> events = studentController.getRegisteredEvents(student.getUserId());
+
+        for (Event e : events) {
+            model.addRow(new Object[]{
+                    e.getEventId(),
+                    e.getEventName(),
+                    e.getStartTime(),
+                    e.getEndTime(),
+                    e.getVenue()
+            });
+        }
+    }
+
+    private void cancelSelectedEvent() {
+
+        int row = myEventsTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event first.");
+            return;
+        }
+
+        int eventId = (int) myEventsTable.getValueAt(row, 0);
+
+        boolean success = studentController.cancelEventRegistration(eventId, student.getUserId());
+
+        JOptionPane.showMessageDialog(this,
+                success ? "Registration cancelled." : "Error cancelling registration.");
+
+        refreshMyEventsTable();
+    }
+
+
+
 
 
 }

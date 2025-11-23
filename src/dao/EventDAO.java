@@ -200,4 +200,31 @@ public class EventDAO {
                 rs.getInt("created_by")
         );
     }
+
+    public ArrayList<Event> getEventsRegisteredByStudent(int studentId) {
+        ArrayList<Event> list = new ArrayList<>();
+        String sql = """
+        SELECT e.* 
+        FROM events e
+        JOIN event_registrations r ON e.event_id = r.event_id
+        WHERE r.student_id=?
+    """;
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, studentId);
+            ResultSet rs = stmt.executeQuery();
+
+            while (rs.next()) {
+                list.add(mapEvent(rs));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return list;
+    }
+
 }
