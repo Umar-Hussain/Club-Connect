@@ -292,6 +292,15 @@ public class StudentDashboard extends JPanel {
         String[] cols = {"Message", "Time", "Status"};
         JTable notifTable = new JTable(new DefaultTableModel(cols, 0));
 
+        // Make message column wider
+        notifTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        notifTable.getColumnModel().getColumn(0).setPreferredWidth(350); // Message column
+        notifTable.getColumnModel().getColumn(1).setPreferredWidth(150); // Time column
+        notifTable.getColumnModel().getColumn(2).setPreferredWidth(100); // Status column
+
+        // Row height for readability
+        notifTable.setRowHeight(25);
+
         refreshNotifications(notifTable);
 
         JButton markAllRead = new JButton("Mark All as Read");
@@ -305,6 +314,7 @@ public class StudentDashboard extends JPanel {
 
         return panel;
     }
+
 
     private void refreshNotifications(JTable table) {
         DefaultTableModel model = (DefaultTableModel) table.getModel();
