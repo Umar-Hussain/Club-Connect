@@ -3,11 +3,11 @@ package view;
 import controller.ClubController;
 import controller.EventController;
 import controller.StudentController;
-
+import  dao.NotificationDAO;
 import model.Club;
 import model.Event;
 import model.Student;
-
+import model.Notification;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -48,6 +48,8 @@ public class StudentDashboard extends JPanel {
         tabs.addTab("Browse Clubs", createClubsTab());
         tabs.addTab("Events", createEventsTab());
         tabs.addTab("My Profile", createProfileTab());
+        tabs.addTab("Notifications", createNotificationPanel());
+
 
         add(tabs, BorderLayout.CENTER);
     }
@@ -283,4 +285,42 @@ public class StudentDashboard extends JPanel {
 
         return panel;
     }
+    private JPanel createNotificationPanel() {
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        String[] cols = {"Message", "Time", "Status"};
+        JTable notifTable = new JTable(new DefaultTableModel(cols, 0));
+
+        refreshNotifications(notifTable);
+
+        JButton markAllRead = new JButton("Mark All as Read");
+        markAllRead.addActionListener(e -> {
+            new NotificationDAO().markAllAsRead(student.getUserId());
+            refreshNotifications(notifTable);
+        });
+
+        panel.add(new JScrollPane(notifTable), BorderLayout.CENTER);
+        panel.add(markAllRead, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void refreshNotifications(JTable table) {
+        DefaultTableModel model = (DefaultTableModel) table.getModel();
+        model.setRowCount(0);
+
+        NotificationDAO dao = new NotificationDAO();
+        ArrayList<Notification> list = dao.getAllNotifications(student.getUserId());
+
+        for (Notification n : list) {
+            model.addRow(new Object[]{
+                    n.getMessage(),
+                    n.getCreatedAt(),
+                    n.isRead() ? "Read" : "Unread"
+            });
+        }
+    }
+
+
 }

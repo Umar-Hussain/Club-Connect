@@ -96,6 +96,7 @@ public class StudentDAO {
             stmt.setString(4, s.getDepartment());
             stmt.setInt(5, s.getSemester());
 
+            System.out.println(s.getUserId());
             return stmt.executeUpdate() > 0;
 
         } catch (Exception e) { e.printStackTrace(); }

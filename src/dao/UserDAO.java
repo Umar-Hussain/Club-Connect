@@ -121,16 +121,17 @@ public class UserDAO {
         return null;
     }
 
-    public int createUserFull(String username, String password, String role) {
+    public int createUserFull(String username, String password, String role , String email) {
 
-        String sql = "INSERT INTO users (username, password, role) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO users (username, password,email, role) VALUES (?,?, ?, ?)";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             stmt.setString(1, username);
             stmt.setString(2, password);
-            stmt.setString(3, role);
+            stmt.setString(3, email);
+            stmt.setString(4, role);
 
             int affected = stmt.executeUpdate();
             if (affected == 0) return -1;

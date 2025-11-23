@@ -27,7 +27,7 @@ public class AuthController {
                                    String name, String email,
                                    String studentId, String department) {
 
-        int userId = userDAO.createUserFull(username, password, "student");
+        int userId = userDAO.createUserFull(username, password, "student" , email);
         if (userId == -1) return false;
 
         Student s = new Student(

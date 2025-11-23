@@ -91,7 +91,8 @@ public class SystemAdminController {
         int newUserId = userDAO.createUserFull(
                 req.username,
                 req.password,
-                "club_admin"
+                "club_admin",
+                ""
         );
 
         if (newUserId == -1) return false;

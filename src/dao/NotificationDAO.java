@@ -26,6 +26,7 @@ public class NotificationDAO {
         return false;
     }
 
+
     // Get unread notifications for a user
     public ArrayList<Notification> getUnreadNotifications(int userId) {
         ArrayList<Notification> list = new ArrayList<>();
@@ -139,4 +140,6 @@ public class NotificationDAO {
 
         return list;
     }
+
+
 }
