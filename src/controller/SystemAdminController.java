@@ -79,12 +79,10 @@ public class SystemAdminController {
     // CLUB ADMIN APPROVAL WORKFLOW
     // =====================================================
 
-    /** 1️⃣ GET ALL PENDING ADMIN REQUESTS */
     public ArrayList<ClubAdminDAO.AdminRequest> getPendingAdminRequests() {
         return clubAdminDAO.getPendingRequests();
     }
 
-    /** 2️⃣ APPROVE ADMIN REQUEST */
     public boolean approveAdminRequest(ClubAdminDAO.AdminRequest req) {
 
         // Step 1: Create user account
@@ -92,7 +90,7 @@ public class SystemAdminController {
                 req.username,
                 req.password,
                 "club_admin",
-                ""
+                req.email
         );
 
         if (newUserId == -1) return false;
